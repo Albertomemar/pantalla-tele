@@ -103,7 +103,7 @@ def main():
         na, ea = probe("a.mp4", "audio")
         assert na > 400 and not ea, "audio defectuoso"
     # brillo medio: comprueba que no llega una imagen negra
-    y = subprocess.run("ffmpeg -v error -sseof -1 -i v.mp4 -frames:v 1 -vf scale=64:36,format=gray -f rawvideo -",
+    y = subprocess.run("ffmpeg -v error -i v.mp4 -ss 10 -frames:v 1 -vf scale=64:36,format=gray -f rawvideo -",
                        shell=True, capture_output=True).stdout
     print("brillo min/medio/max:", min(y), sum(y) // len(y), max(y))
     assert max(y) - min(y) > 40, "imagen vacia"
