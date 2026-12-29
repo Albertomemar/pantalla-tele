@@ -49,7 +49,7 @@ def frame(s):
     return op & 15, read(s, n)
 
 def probe(f, kind):
-    out = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-f", "null", "-"], capture_output=True, text=True).stderr
+    out = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-fps_mode", "vfr", "-f", "null", "-"], capture_output=True, text=True).stderr
     info = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-show_entries",
                            "stream=codec_name,profile,width,height,nb_read_frames", "-of", "default=nw=1", f],
                           capture_output=True, text=True).stdout.split()
@@ -92,6 +92,11 @@ def main():
     open("v.mp4", "wb").write(v)
     nv, ev = probe("v.mp4", "video")
     print("mayor pausa entre fotogramas: %.2f s" % max(b - a for a, b in zip(times, times[1:])))
+    pts = [float(x) for x in subprocess.run(["ffprobe", "-v", "error", "-show_entries", "packet=pts_time", "-of",
+           "csv=p=0", "v.mp4"], capture_output=True, text=True).stdout.replace(",", " ").split()]
+    gaps = [b - a for a, b in zip(pts, pts[1:])]
+    print("tiempos: %d fotogramas, separacion min/max %.4f/%.4f s" % (len(pts), min(gaps), max(gaps)))
+    assert min(gaps) > 0, "tiempos desordenados"
     assert nv > 150 and not ev, "video defectuoso"
     if b'"audio":true' in cfg:
         open("a.mp4", "wb").write(a)
