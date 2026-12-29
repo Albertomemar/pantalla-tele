@@ -89,24 +89,27 @@ public class MainActivity extends Activity {
     @Override protected void onResume() { super.onResume(); handler.post(tick); }
     @Override protected void onPause() { super.onPause(); handler.removeCallbacks(tick); }
 
+    /** Solo toca el texto si cambia, para no repintar sin necesidad. */
+    private static void show(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
+
     private void update() {
         CaptureService s = CaptureService.current;
         Hub h = s == null ? null : s.hub;
         idle.setVisibility(h == null ? View.VISIBLE : View.GONE);
         active.setVisibility(h == null ? View.GONE : View.VISIBLE);
         String e = CaptureService.lastError;
-        error.setText(e == null ? "" : e);
+        show(error, e == null ? "" : e);
         if (h == null) return;
         List<String> ips = addresses();
         StringBuilder a = new StringBuilder();
         for (String ip : ips) a.append(a.length() > 0 ? "\n" : "").append("http://").append(ip).append(':').append(CaptureService.PORT);
-        address.setText(ips.isEmpty() ? "Conecta el móvil a la WiFi" : a.toString());
+        show(address, ips.isEmpty() ? "Conecta el móvil a la WiFi" : a.toString());
         int n = h.viewers();
-        status.setText(n == 0 ? "Esperando a la tele…" : n == 1 ? "Tele conectada. Ya puedes cambiar de app."
+        show(status, n == 0 ? "Esperando a la tele…" : n == 1 ? "Tele conectada. Ya puedes cambiar de app."
                 : n + " teles conectadas. Ya puedes cambiar de app.");
         asking = h.nextPending();
         ask.setVisibility(asking == null ? View.GONE : View.VISIBLE);
-        if (asking != null) askText.setText("¿Mostrar tu pantalla en " + asking + "?");
+        if (asking != null) show(askText, "¿Mostrar tu pantalla en " + asking + "?");
     }
 
     private void decide(boolean ok) {

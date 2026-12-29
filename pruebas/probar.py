@@ -11,6 +11,7 @@ def adb(*a, check=True):
     return r.stdout
 
 def nodes():
+    adb("shell", "rm", "-f", "/sdcard/u.xml", check=False)
     adb("shell", "uiautomator", "dump", "/sdcard/u.xml", check=False)
     try:
         return [n.attrib for n in ET.fromstring(adb("shell", "cat", "/sdcard/u.xml", check=False)).iter("node")]
