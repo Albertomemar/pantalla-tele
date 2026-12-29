@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pantalla a la tele</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:sans-serif;overflow:hidden}
+video,img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;background:#000}
+#m{position:absolute;left:0;right:0;top:36%;text-align:center;font-size:34px;line-height:1.5;padding:0 8%}
+button{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);-webkit-transform:translateX(-50%);
+font-size:28px;padding:16px 34px;border:4px solid #fff;border-radius:14px;background:#5B2BBF;color:#fff}
+.h{display:none}
+</style></head><body>
+<video id="v" muted autoplay playsinline></video><img id="i" class="h" alt="">
+<div id="m">Conectando con el móvil…</div>
+<button id="b" class="h">Pulsa OK para activar el sonido</button>
+<script>
+(function(){
+var v=document.getElementById('v'),im=document.getElementById('i'),m=document.getElementById('m'),b=document.getElementById('b');
+var MS=window.MediaSource||window.WebKitMediaSource,ws,ms,tracks,cfg,live=false,simple=false,sound=false,timer;
+function say(t){m.textContent=t;m.className=t?'':'h';}
+function full(){var e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;
+ if(f){try{var p=f.call(e);if(p&&p.catch)p.catch(function(){});}catch(x){}}}
+function play(){var p=v.play();if(p&&p.catch)p.catch(function(){});}
+b.onclick=function(){sound=true;v.muted=false;b.className='h';full();play();};
+document.addEventListener('click',function(e){if(e.target!==b)full();});
+function fallback(){
+ if(simple)return;simple=true;
+ if(ws){ws.onclose=null;ws.close();}
+ v.className='h';b.className='h';im.className='';
+ im.onload=function(){say('');};
+ im.onerror=function(){say('Se ha cortado la conexión. Reintentando…');setTimeout(function(){im.src='/mjpeg?'+Date.now();},3000);};
+ say('Modo compatible (sin sonido)…');im.src='/mjpeg?'+Date.now();
+}
+function Track(mime){this.q=[];this.mime=mime;this.sb=null;}
+Track.prototype.pump=function(){
+ if(!this.sb||this.sb.updating)return;
+ try{
+  if(this.q.length){
+   var n=0,i,o=0;for(i=0;i<this.q.length;i++)n+=this.q[i].length;
+   var a=new Uint8Array(n);for(i=0;i<this.q.length;i++){a.set(this.q[i],o);o+=this.q[i].length;}
+   this.q=[];this.sb.appendBuffer(a);
+  }else if(v.currentTime>30&&this.sb.buffered.length&&this.sb.buffered.start(0)<v.currentTime-25){
+   this.sb.remove(0,v.currentTime-10);
+  }
+ }catch(e){restart();}
+};
+function setup(){
+ tracks={3:new Track('video/mp4; codecs="'+cfg.video+'"')};
+ if(cfg.audio)tracks[4]=new Track('audio/mp4; codecs="mp4a.40.2"');
+ if(!MS||!MS.isTypeSupported(tracks[3].mime)){fallback();return false;}
+ if(tracks[4]&&!MS.isTypeSupported(tracks[4].mime))delete tracks[4];
+ var my=ms=new MS();v.src=URL.createObjectURL(my);
+ my.addEventListener('sourceopen',function(){
+  if(my!==ms||my.readyState!=='open'||tracks[3].sb)return;
+  try{for(var k in tracks)(function(t){t.sb=my.addSourceBuffer(t.mime);
+   t.sb.addEventListener('updateend',function(){if(my===ms)t.pump();});t.pump();})(tracks[k]);}
+  catch(e){fallback();}
+ });
+ return true;
+}
+// Mantiene la imagen cerca del directo y salta huecos.
+function follow(){
+ var r=v.buffered;if(!r.length)return;
+ var s=r.start(r.length-1),e=r.end(r.length-1),lag=e-v.currentTime;
+ if(e-s<0.15)return;
+ if(!live||v.currentTime<s||lag>1.2||lag<-0.5){v.currentTime=Math.max(s,e-0.25);if(!live){live=true;say('');
+  if(cfg.audio&&!sound){b.className='';b.focus();}}}
+ v.playbackRate=lag>0.55?1.08:1;
+ if(v.paused)play();
+}
+function restart(){if(ws&&!simple)ws.close();}
+function connect(){
+ if(simple)return;
+ live=false;cfg=null;tracks=null;
+ if(!window.WebSocket){fallback();return;}
+ ws=new WebSocket('ws://'+location.host+'/ws');ws.binaryType='arraybuffer';
+ var refused=false;
+ ws.onmessage=function(ev){
+  if(typeof ev.data==='string'){
+   if(ev.data==='espera')say('Acepta esta tele en la app del móvil');
+   if(ev.data==='ok')say('Recibiendo imagen…');
+   if(ev.data==='no'){refused=true;say('El móvil no ha aceptado esta tele');}
+   return;
+  }
+  var d=new Uint8Array(ev.data),t=d[0];
+  if(t===0){var s='';for(var i=1;i<d.length;i++)s+=String.fromCharCode(d[i]);cfg=JSON.parse(s);setup();return;}
+  if(!tracks||simple)return;
+  var tr=tracks[t<3?t+2:t];if(tr){tr.q.push(d.subarray(1));tr.pump();}
+ };
+ ws.onclose=function(){if(refused||simple)return;ms=null;b.className='h';
+  say('Esperando al móvil…');setTimeout(connect,2000);};
+}
+v.addEventListener('error',function(){if(ms)restart();});
+timer=setInterval(function(){if(!simple&&cfg)follow();},200);
+if(location.hash==='#simple')fallback();else connect();
+})();
+</script></body></html>
