@@ -110,12 +110,14 @@ def main():
     m = socket.create_connection(("127.0.0.1", 8080), 10)
     m.settimeout(15)
     m.sendall(b"GET /mjpeg HTTP/1.1\r\nHost: 127.0.0.1:8080\r\n\r\n")
-    b = b""
+    b, limit = b"", time.time() + 30
     while b.count(b"\xff\xd8\xff") < 5:
-        b += read(m, 1)
+        assert time.time() < limit, "el modo compatible no envia imagenes"
+        b += m.recv(65536)
     print("modo compatible: ok")
     m.close(); s.close()
     adb("shell", "am", "start", "-n", PKG + "/.MainActivity")
+    print("cierro", flush=True)
     tap({"parar"})
     tap({"empezar"})
     print("PRUEBA SUPERADA")
